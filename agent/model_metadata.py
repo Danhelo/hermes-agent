@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 # are preserved so the full model name reaches cache lookups and server queries.
 _PROVIDER_PREFIXES: frozenset[str] = frozenset({
     "openrouter", "nous", "openai-codex", "copilot", "copilot-acp",
+    "claude-cli",
     "gemini", "zai", "kimi-coding", "kimi-coding-cn", "minimax", "minimax-cn", "anthropic", "deepseek",
     "opencode-zen", "opencode-go", "ai-gateway", "kilocode", "alibaba",
     "qwen-oauth",
@@ -104,6 +105,13 @@ DEFAULT_CONTEXT_LENGTHS = {
     "claude-sonnet-4-6": 1000000,
     "claude-opus-4.6": 1000000,
     "claude-sonnet-4.6": 1000000,
+    # Claude 4.5 family: Sonnet-4.5 is 1M, Opus-4.5 and Haiku-4.5 are 200K.
+    "claude-sonnet-4-5": 1000000,
+    "claude-sonnet-4.5": 1000000,
+    "claude-opus-4-5": 200000,
+    "claude-opus-4.5": 200000,
+    "claude-haiku-4-5": 200000,
+    "claude-haiku-4.5": 200000,
     # Catch-all for older Claude models (must sort after specific entries)
     "claude": 200000,
     # OpenAI — GPT-5 family (most have 400k; specific overrides first)
@@ -965,6 +973,21 @@ def get_model_context_length(
         cached = get_cached_context_length(model, base_url)
         if cached is not None:
             return cached
+
+    # 1a. Subprocess-backed providers (claude-cli, copilot-acp) use
+    # synthetic ``claude-cli://``/``copilot-acp://`` base URLs that can't
+    # be probed over HTTP. Short-circuit to the hardcoded family table so
+    # we don't return the 128K probe-down fallback for a 1M-context model.
+    if provider in ("claude-cli", "copilot-acp") or base_url.startswith(
+        ("claude-cli://", "copilot-acp://")
+    ):
+        model_lower = _strip_provider_prefix(model).lower()
+        for default_model, length in sorted(
+            DEFAULT_CONTEXT_LENGTHS.items(), key=lambda x: len(x[0]), reverse=True
+        ):
+            if default_model in model_lower:
+                return length
+        return DEFAULT_FALLBACK_CONTEXT
 
     # 2. Active endpoint metadata for truly custom/unknown endpoints.
     # Known providers (Copilot, OpenAI, Anthropic, etc.) skip this — their

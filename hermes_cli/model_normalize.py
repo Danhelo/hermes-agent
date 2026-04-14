@@ -381,6 +381,20 @@ def normalize_model_for_provider(model_input: str, target_provider: str) -> str:
             return name.split("/", 1)[1]
         return stripped
 
+    # --- Claude CLI: subprocess expects bare Claude model names. Strip
+    # either a matching ``claude-cli/`` provider prefix (user pasted config
+    # form) or an ``anthropic/`` vendor prefix (model browser aggregator
+    # form). Dots are preserved -- claude's ``--model`` flag accepts both
+    # dotted ("claude-sonnet-4.6") and hyphenated ("claude-sonnet-4-6")
+    # forms, and dots match the marketing names users expect. ---
+    if provider == "claude-cli":
+        stripped = _strip_matching_provider_prefix(name, provider)
+        if stripped == name and "/" in name:
+            prefix, remainder = name.split("/", 1)
+            if prefix.strip().lower() == "anthropic" and remainder.strip():
+                return remainder.strip()
+        return stripped
+
     # --- DeepSeek: map to one of two canonical names ---
     if provider == "deepseek":
         bare = _strip_matching_provider_prefix(name, provider)

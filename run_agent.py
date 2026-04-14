@@ -898,9 +898,11 @@ class AIAgent:
                 # Explicit credentials from CLI/gateway — construct directly.
                 # The runtime provider resolver already handled auth for us.
                 client_kwargs = {"api_key": api_key, "base_url": base_url}
-                if self.provider == "copilot-acp":
-                    client_kwargs["command"] = self.acp_command
-                    client_kwargs["args"] = self.acp_args
+                if self.provider in ("copilot-acp", "claude-cli"):
+                    if self.acp_command:
+                        client_kwargs["command"] = self.acp_command
+                    if self.acp_args:
+                        client_kwargs["args"] = self.acp_args
                 effective_base = base_url
                 if "openrouter" in effective_base.lower():
                     client_kwargs["default_headers"] = {
@@ -2924,6 +2926,17 @@ class AIAgent:
         # Scope the interrupt to this agent's execution thread so other
         # agents running in the same process (gateway) are not affected.
         _set_interrupt(True, self._execution_thread_id)
+        # If the active OpenAI-compatible client is a subprocess-backed
+        # provider (e.g. claude-cli), ask it to kill its in-flight child so
+        # the user doesn't have to wait for the API call to return.
+        client = getattr(self, "client", None)
+        if client is not None:
+            client_interrupt = getattr(client, "interrupt", None)
+            if callable(client_interrupt):
+                try:
+                    client_interrupt()
+                except Exception as e:
+                    logger.debug("Failed to propagate interrupt to OpenAI client: %s", e)
         # Propagate interrupt to any running child agents (subagent delegation)
         with self._active_children_lock:
             children_copy = list(self._active_children)
@@ -4112,6 +4125,17 @@ class AIAgent:
             client = CopilotACPClient(**client_kwargs)
             logger.info(
                 "Copilot ACP client created (%s, shared=%s) %s",
+                reason,
+                shared,
+                self._client_log_context(),
+            )
+            return client
+        if self.provider == "claude-cli" or str(client_kwargs.get("base_url", "")).startswith("claude-cli://"):
+            from agent.claude_cli_client import ClaudeCliClient
+
+            client = ClaudeCliClient(**client_kwargs)
+            logger.info(
+                "Claude CLI client created (%s, shared=%s) %s",
                 reason,
                 shared,
                 self._client_log_context(),

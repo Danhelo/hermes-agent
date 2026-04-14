@@ -1582,6 +1582,24 @@ def resolve_provider_client(
             logger.debug("resolve_provider_client: %s (%s)", provider, final_model)
             return (_to_async_client(client, final_model) if async_mode
                     else (client, final_model))
+        if provider == "claude-cli":
+            api_key = str(creds.get("api_key", "")).strip() or "claude-cli"
+            base_url = str(creds.get("base_url", "")).strip() or "claude-cli://default"
+            command = str(creds.get("command", "")).strip() or None
+            args = list(creds.get("args") or [])
+            if not final_model:
+                final_model = "claude-sonnet-4-6"
+            from agent.claude_cli_client import ClaudeCliClient
+
+            client = ClaudeCliClient(
+                api_key=api_key,
+                base_url=base_url,
+                command=command,
+                args=args,
+            )
+            logger.debug("resolve_provider_client: %s (%s)", provider, final_model)
+            return (_to_async_client(client, final_model) if async_mode
+                    else (client, final_model))
         logger.warning("resolve_provider_client: external-process provider %s not "
                        "directly supported", provider)
         return None, None

@@ -70,6 +70,12 @@ HERMES_OVERLAYS: Dict[str, HermesOverlay] = {
         base_url_override="acp://copilot",
         base_url_env_var="COPILOT_ACP_BASE_URL",
     ),
+    "claude-cli": HermesOverlay(
+        transport="openai_chat",
+        auth_type="external_process",
+        base_url_override="claude-cli://default",
+        base_url_env_var="CLAUDE_CLI_BASE_URL",
+    ),
     "github-copilot": HermesOverlay(
         transport="openai_chat",
         extra_env_vars=("COPILOT_GITHUB_TOKEN", "GH_TOKEN"),
@@ -200,6 +206,10 @@ ALIASES: Dict[str, str] = {
     "github": "github-copilot",
     "github-copilot-acp": "copilot-acp",
 
+    # claude-cli (Claude Code subprocess provider)
+    "cc-cli": "claude-cli",
+    "claude-code-cli": "claude-cli",
+
     # vercel (models.dev ID for AI Gateway)
     "ai-gateway": "vercel",
     "aigateway": "vercel",
@@ -261,6 +271,7 @@ _LABEL_OVERRIDES: Dict[str, str] = {
     "openai-codex": "OpenAI Codex",
     "copilot-acp": "GitHub Copilot ACP",
     "xiaomi": "Xiaomi MiMo",
+    "claude-cli": "Claude Code CLI",
     "local": "Local endpoint",
 }
 
@@ -366,8 +377,6 @@ def get_label(provider_id: str) -> str:
         return pdef.name
 
     return canonical
-
-
 
 
 def is_aggregator(provider: str) -> bool:
